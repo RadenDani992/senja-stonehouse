@@ -2,8 +2,11 @@
 // granite stones, sweepers and their brush trail, and a scoreboard
 // in the sport's own spirit. Procedural only — no image assets.
 
-import { VIEW, SHEET, TEAMS, MATCH, weightLabel } from './config.js';
+import {
+  VIEW, SHEET, TEAMS, MATCH, RIVALS, TOURNAMENT, weightLabel,
+} from './config.js';
 import { predictPath, inHouse, distanceToButton } from './physics.js';
+import { DRILLS } from './drills.js';
 
 const INK = '#16233a';
 const PAPER = '#fdf6e9';
@@ -229,8 +232,13 @@ export function drawScoreboard(ctx, state) {
   ctx.lineWidth = 1.6; ctx.stroke();
   text(ctx, 'SENJA STONEHOUSE', 62, 31, 21, '#f2b544');
   const hammerTeam = TEAMS[state.hammer];
-  text(ctx, `END ${state.end} / ${MATCH.ends}`, 470, 31, 21, PAPER, 'center');
-  text(ctx, `🔨 HAMMER ${hammerTeam.name}`, 640, 31, 19, hammerTeam.light, 'center');
+  const stage = state.gameKind === 'drills'
+    ? `DRILL ${state.end} / ${DRILLS.length}`
+    : state.gameKind === 'tournament'
+      ? `${TOURNAMENT[state.rival]} · END ${state.end} / ${state.matchEnds}`
+      : `END ${state.end} / ${state.matchEnds}`;
+  text(ctx, stage, 452, 31, 17, PAPER, 'center');
+  text(ctx, `🔨 HAMMER ${hammerTeam.name}`, 668, 31, 17, hammerTeam.light, 'center');
   // Score in the sport's own board style, with stones still to throw.
   for (let t = 0; t < 2; t++) {
     const x = 842 + t * 196;
@@ -280,21 +288,33 @@ function panel(ctx, w, h) {
 }
 
 export function drawTitle(ctx, state, time) {
-  const { x, y } = panel(ctx, 680, 300);
-  text(ctx, 'SENJA STONEHOUSE', 640, y + 52, 46, '#f2b544', 'center');
-  text(ctx, 'Curling at dusk · you are SENJA, the coral stones', 640, y + 92, 19, PAPER, 'center', 'normal');
+  const { x, y } = panel(ctx, 820, 348);
+  text(ctx, 'SENJA STONEHOUSE', 640, y + 46, 44, '#f2b544', 'center');
+  text(ctx, 'Tournament curling at dusk · you are SENJA, the coral stones',
+    640, y + 82, 19, PAPER, 'center', 'normal');
+  // The ladder: three skips, 6 then 8 then 10 ends.
+  RIVALS.forEach((r, i) => {
+    const rx = 640 + (i - 1) * 262;
+    ctx.fillStyle = 'rgba(253,246,233,0.07)';
+    roundRect(ctx, rx - 122, y + 102, 244, 92, 12); ctx.fill();
+    ctx.strokeStyle = r.color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = r.color;
+    ctx.beginPath(); ctx.arc(rx, y + 126, 13, 0, Math.PI * 2); ctx.fill();
+    text(ctx, `${TOURNAMENT[i]} · ${r.ends} ENDS`, rx, y + 152, 15, '#f2b544', 'center');
+    text(ctx, `${r.name} — ${r.title}`, rx, y + 174, 18, PAPER, 'center');
+  });
   const lines = [
-    'Mouse aims · wheel / ↑↓ sets weight · Q/E chooses curl',
-    'SPACE or click throws — then HOLD to sweep: farther, straighter',
-    '4 ends · 8 stones each · hammer throws last · closest stone scores',
+    '1  TOURNAMENT — beat all three skips      2  12 SHOT DRILLS, 36 stars',
+    '3  CHAMPIONSHIP — 10 ends vs GERHANA      Mouse aims · wheel weight · Q/E curl',
+    'SPACE throws — HOLD to sweep: farther, straighter · hammer last · closest scores',
   ];
-  lines.forEach((l, i) => text(ctx, l, 640, y + 132 + i * 30, 18, '#cfe0ee', 'center', 'normal'));
+  lines.forEach((l, i) => text(ctx, l, 640, y + 228 + i * 28, 17.5, '#cfe0ee', 'center', 'normal'));
   const pulse = 1 + Math.sin(time * 3.2) * 0.03;
   ctx.save();
-  ctx.translate(640, y + 248); ctx.scale(pulse, pulse);
+  ctx.translate(640, y + 318); ctx.scale(pulse, pulse);
   ctx.fillStyle = TEAMS[0].color;
-  roundRect(ctx, -118, -24, 236, 48, 24); ctx.fill();
-  text(ctx, '▶  PLAY THE MATCH', 0, 1, 21, PAPER, 'center');
+  roundRect(ctx, -150, -22, 300, 44, 22); ctx.fill();
+  text(ctx, '▶  PLAY THE TOURNAMENT', 0, 1, 18, PAPER, 'center');
   ctx.restore();
   void x;
 }
@@ -304,17 +324,20 @@ export function drawEndPanel(ctx, state) {
   const r = state.endResult;
   const headline = r.team < 0 ? 'BLANK END'
     : `${TEAMS[r.team].name} SCORES ${r.points}`;
-  text(ctx, `END ${state.end} COMPLETE`, 640, y + 44, 20, '#f2b544', 'center');
+  const stage = state.gameKind === 'tournament'
+    ? `${TOURNAMENT[state.rival]} · ` : '';
+  text(ctx, `${stage}END ${state.end} OF ${state.matchEnds} COMPLETE`,
+    640, y + 44, 20, '#f2b544', 'center');
   text(ctx, headline, 640, y + 88, 40, r.team < 0 ? PAPER : TEAMS[r.team].light, 'center');
-  text(ctx, `SENJA ${state.score[0]}  —  ${state.score[1]} ARUS`,
+  text(ctx, `SENJA ${state.score[0]}  —  ${state.score[1]} ${TEAMS[1].name}`,
     640, y + 132, 27, PAPER, 'center');
-  const next = state.end >= MATCH.ends
+  const next = state.end >= state.matchEnds
     ? 'The match is decided.'
     : `Hammer to ${TEAMS[state.nextHammer].name} for end ${state.end + 1}.`;
   text(ctx, next, 640, y + 168, 18, '#cfe0ee', 'center', 'normal');
   ctx.fillStyle = TEAMS[0].color;
   roundRect(ctx, 640 - 118, y + 192, 236, 46, 23); ctx.fill();
-  text(ctx, state.end >= MATCH.ends ? '▶  FINAL RESULT' : '▶  NEXT END',
+  text(ctx, state.end >= state.matchEnds ? '▶  FINAL RESULT' : '▶  NEXT END',
     640, y + 215, 20, PAPER, 'center');
 }
 
@@ -322,17 +345,61 @@ export function drawMatchPanel(ctx, state) {
   const { y } = panel(ctx, 660, 284);
   const winner = state.score[0] === state.score[1] ? -1
     : (state.score[0] > state.score[1] ? 0 : 1);
-  text(ctx, 'MATCH COMPLETE', 640, y + 46, 21, '#f2b544', 'center');
+  const stage = state.gameKind === 'tournament'
+    ? TOURNAMENT[state.rival] : 'CHAMPIONSHIP MATCH';
+  const champion = state.gameKind === 'tournament' && winner === 0
+    && state.rival === RIVALS.length - 1;
+  text(ctx, champion ? '🏆 TOURNAMENT CHAMPION' : `${stage} COMPLETE`,
+    640, y + 46, 21, '#f2b544', 'center');
   text(ctx, winner < 0 ? 'A DRAWN MATCH' : `${TEAMS[winner].name} WINS`,
     640, y + 94, 44, winner < 0 ? PAPER : TEAMS[winner].light, 'center');
-  text(ctx, `SENJA ${state.score[0]}  —  ${state.score[1]} ARUS`,
+  text(ctx, `SENJA ${state.score[0]}  —  ${state.score[1]} ${TEAMS[1].name}`,
     640, y + 140, 28, PAPER, 'center');
   const perEnd = state.endScores.map((e, i) =>
     `E${i + 1} ${e[0]}–${e[1]}`).join('   ');
-  text(ctx, perEnd, 640, y + 178, 18, '#cfe0ee', 'center', 'normal');
+  text(ctx, perEnd, 640, y + 178, 16, '#cfe0ee', 'center', 'normal');
+  ctx.fillStyle = TEAMS[0].color;
+  roundRect(ctx, 640 - 138, y + 206, 276, 46, 23); ctx.fill();
+  const nextLabel = state.gameKind === 'tournament' && winner === 0
+    && state.rival < RIVALS.length - 1
+    ? `▶  ${TOURNAMENT[state.rival + 1]} vs ${RIVALS[state.rival + 1].name}`
+    : state.gameKind === 'tournament' ? '↻  BACK TO THE RINK'
+      : '↻  REMATCH — 10 ENDS';
+  text(ctx, nextLabel, 640, y + 229, 19, PAPER, 'center');
+}
+
+export function drawDrillPanel(ctx, state) {
+  const { y } = panel(ctx, 620, 264);
+  const drill = DRILLS[state.drill];
+  const r = state.drillResult || { stars: 0, headline: '', why: '' };
+  text(ctx, `DRILL ${state.drill + 1} OF ${DRILLS.length} — ${drill.name.toUpperCase()}`,
+    640, y + 44, 19, '#f2b544', 'center');
+  text(ctx, '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars),
+    640, y + 92, 44, r.stars ? '#f2b544' : '#8fa3b8', 'center');
+  text(ctx, r.headline, 640, y + 134, 30, PAPER, 'center');
+  text(ctx, r.why, 640, y + 168, 18, '#cfe0ee', 'center', 'normal');
+  ctx.fillStyle = TEAMS[0].color;
+  roundRect(ctx, 640 - 118, y + 192, 236, 46, 23); ctx.fill();
+  text(ctx, state.drill >= DRILLS.length - 1 ? '▶  DRILL RESULT' : '▶  NEXT DRILL',
+    640, y + 215, 20, PAPER, 'center');
+}
+
+export function drawDrillsEnd(ctx, state) {
+  const { y } = panel(ctx, 660, 284);
+  const total = state.drillResults.reduce((a, s) => a + (s || 0), 0);
+  text(ctx, '12 SHOT DRILLS COMPLETE', 640, y + 46, 21, '#f2b544', 'center');
+  text(ctx, `${total} / ${DRILLS.length * 3} STARS`, 640, y + 100, 46, PAPER, 'center');
+  const grid = DRILLS.map((d, i) =>
+    `${i + 1}:${'★'.repeat(state.drillResults[i] || 0)}${'☆'.repeat(3 - (state.drillResults[i] || 0))}`)
+    .join('   ');
+  text(ctx, grid, 640, y + 146, 17, '#f2b544', 'center', 'normal');
+  text(ctx, total >= 30 ? 'Master of the practice sheet.'
+    : total >= 20 ? 'A skip the tournament should fear.'
+      : 'The drills are always open. Run them again.',
+  640, y + 184, 18, '#cfe0ee', 'center', 'normal');
   ctx.fillStyle = TEAMS[0].color;
   roundRect(ctx, 640 - 118, y + 206, 236, 46, 23); ctx.fill();
-  text(ctx, '↻  PLAY AGAIN', 640, y + 229, 20, PAPER, 'center');
+  text(ctx, '↻  BACK TO THE RINK', 640, y + 229, 19, PAPER, 'center');
 }
 
 export function drawHelp(ctx) {
@@ -347,6 +414,8 @@ export function drawHelp(ctx) {
     'slides — sweeping carries it farther and holds it straighter.',
     'Only the closest stone scores. Hammer throws last each end.',
     'First four stones: free guards cannot be taken out.',
+    'Title: 1 tournament (3 skips, 6/8/10 ends) · 2 twelve drills',
+    '· 3 championship 10 ends vs GERHANA, the Eclipse Master.',
   ];
   lines.forEach((l, i) =>
     text(ctx, l, 640, y + 82 + i * 26, 17.5, '#e8f0f7', 'center', 'normal'));
@@ -356,10 +425,10 @@ export function drawHelp(ctx) {
 export function drawShotCallout(ctx, state) {
   if (!state.callout) return;
   ctx.fillStyle = 'rgba(16,24,39,0.9)';
-  roundRect(ctx, 470, 64, 340, 40, 12); ctx.fill();
+  roundRect(ctx, 340, 64, 600, 40, 12); ctx.fill();
   ctx.strokeStyle = state.calloutColor || '#f2b544';
   ctx.lineWidth = 2; ctx.stroke();
-  text(ctx, state.callout, 640, 84, 21, PAPER, 'center');
+  text(ctx, state.callout, 640, 84, 20, PAPER, 'center');
 }
 
 export function countingLabel(state) {
@@ -399,5 +468,7 @@ export function drawGame(ctx, state, time) {
   if (state.mode === 'title') drawTitle(ctx, state, time);
   if (state.mode === 'endScore') drawEndPanel(ctx, state);
   if (state.mode === 'matchEnd') drawMatchPanel(ctx, state);
+  if (state.mode === 'drillResult') drawDrillPanel(ctx, state);
+  if (state.mode === 'drillsEnd') drawDrillsEnd(ctx, state);
   if (state.help) drawHelp(ctx);
 }

@@ -1,4 +1,4 @@
-// Senja Stonehouse — sheet geometry, teams and match shape.
+// Senja Stonehouse — sheet geometry, teams, rivals and match shape.
 // One clear job: every number the rest of the game agrees on.
 
 export const VIEW = { w: 1280, h: 480 };
@@ -19,8 +19,34 @@ export const TEAMS = [
   { id: 1, name: 'ARUS', short: 'ARU', color: '#177e89', dark: '#0b4a52', light: '#9fe3ea' },
 ];
 
+// The tournament ladder: three skips, three temperaments. `error`
+// scales how human their misses are, `aggression` how eagerly they
+// take out instead of drawing, `sweep` how hard their sweepers work.
+export const RIVALS = [
+  {
+    name: 'ARUS', short: 'ARU', title: 'Club Skip', ends: 6,
+    color: '#177e89', dark: '#0b4a52', light: '#9fe3ea',
+    error: 1.25, aggression: 0.45, sweep: 0.7,
+    blurb: 'Steady club curling. Forgiving misses, honest draws.',
+  },
+  {
+    name: 'LENTERA', short: 'LEN', title: 'Lantern Ace', ends: 8,
+    color: '#d99a16', dark: '#7a5206', light: '#ffe3a3',
+    error: 0.85, aggression: 0.7, sweep: 1.0,
+    blurb: 'Guards first, then freezes behind them. Sweeps hard.',
+  },
+  {
+    name: 'GERHANA', short: 'GER', title: 'Eclipse Master', ends: 10,
+    color: '#6d4fa1', dark: '#372457', light: '#d3bdf2',
+    error: 0.5, aggression: 0.92, sweep: 1.3,
+    blurb: 'Ten ends against the master: peels, freezes, no mercy.',
+  },
+];
+
+export const TOURNAMENT = ['QUARTER-FINAL', 'SEMI-FINAL', 'THE FINAL'];
+
 export const MATCH = {
-  ends: 4,
+  ends: 10,            // the full championship distance
   stonesPerEnd: 8,     // per team, alternating, hammer throws last
   freeGuardStones: 4,  // first four deliveries: guards are protected
 };

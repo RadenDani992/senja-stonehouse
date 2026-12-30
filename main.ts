@@ -2,13 +2,16 @@
 // make.fun's "Make the best curling game" bounty.
 //
 // The game lives in game/ as plain static files (index.html, style.css
-// and the ES modules under game/src/: config, physics, ai, audio,
-// render, shots, main). It plays offline in desktop Chrome with
-// keyboard and mouse: four ends against the Arus skip, eight stones
-// each, hammer throws last, aim/weight/curl calls, sweeping that
-// carries a stone farther and straighter, free-guard protection,
-// takeouts, draws and closest-stone scoring, all drawn and sounded
-// procedurally with no assets and no network request.
+// and the ES modules under game/src/: config, physics, ai, drills,
+// audio, render, shots, main). It plays offline in desktop Chrome
+// with keyboard and mouse: a three-skip tournament (ARUS over 6
+// ends, LENTERA over 8, GERHANA the Eclipse Master over the full
+// 10), a quick 10-end championship match, and twelve one-stone
+// shot drills graded to 36 stars. Eight stones each end, hammer
+// throws last, aim/weight/curl calls, sweeping that carries a
+// stone farther and straighter, free-guard protection, peels,
+// freezes, takeouts, draws and closest-stone scoring, all drawn
+// and sounded procedurally with no assets and no network request.
 //
 // This program hands the entry in: it copies game/ and screenshots/
 // to /output and writes /output/dossier.json with the vendored
@@ -35,7 +38,7 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 // in name order, and no game file may reach for the network.
 const CURLING_MODULES = [
   'src/main.js', 'src/config.js', 'src/physics.js', 'src/ai.js',
-  'src/audio.js', 'src/render.js', 'src/shots.js',
+  'src/drills.js', 'src/audio.js', 'src/render.js', 'src/shots.js',
 ];
 const CURLING_SCREENSHOTS = ['1-cover.jpg', '2-aim.jpg', '3-sweep.jpg', '4-score.jpg'];
 function checkCurlingFiles(): string[] {

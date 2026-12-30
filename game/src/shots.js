@@ -3,8 +3,20 @@
 // game's own code: sheet from above, house, stones of both teams,
 // a brush trail, and end / hammer / score on screen.
 
-import { SHEET } from './config.js';
+import { SHEET, TEAMS, RIVALS } from './config.js';
 import { makeStone } from './physics.js';
+
+// Stage a tournament position against a named rival.
+function vsRival(state, index, matchEnds) {
+  const r = RIVALS[index];
+  state.gameKind = 'tournament';
+  state.rival = index;
+  state.matchEnds = matchEnds;
+  Object.assign(TEAMS[1], {
+    name: r.name, short: r.short, color: r.color,
+    dark: r.dark, light: r.light,
+  });
+}
 
 function placed(team, x, y, spinAngle = 0.6) {
   const s = makeStone(team, x, y);
@@ -26,12 +38,13 @@ function trailBehind(x, y, n = 16) {
   return trail;
 }
 
-// Cover: end 3, Senja hammer, a draw sliding in behind a guard
-// with both sweepers working and the brush trail behind it.
+// Cover: THE FINAL, end 8 of 10 vs GERHANA, Senja hammer, a draw
+// sliding in behind a guard, sweepers working, brush trail behind.
 export function stageCover(state) {
+  vsRival(state, 2, 10);
   state.mode = 'sliding';
-  state.end = 3; state.hammer = 0;
-  state.score = [4, 3]; state.thrown = [6, 7];
+  state.end = 8; state.hammer = 0;
+  state.score = [6, 5]; state.thrown = [6, 7];
   state.stones = [
     placed(1, SHEET.houseX - 6, SHEET.centerY - 12, 0.4),   // Arus shot rock
     placed(0, SHEET.houseX + 44, SHEET.centerY + 38, 1.2),
@@ -49,18 +62,19 @@ export function stageCover(state) {
   state.liveStone = live;
   state.sweeping = true;
   state.trail = trailBehind(live.x - 18, live.y + 4, 18);
-  state.callout = 'DRAW BEHIND THE GUARD!';
+  state.callout = 'FINAL · DRAW BEHIND THE GUARD!';
   state.calloutColor = '#e4572e';
-  state.message = 'HOLD to sweep — farther and straighter · ARUS is shot rock';
+  state.message = 'HOLD to sweep — farther and straighter · GERHANA is shot rock';
   return state;
 }
 
 // Aim: the dashed curl line, ghost finish, weight meter on
 // TAKEOUT, skip's broom on the target stone.
 export function stageAim(state) {
+  vsRival(state, 1, 8);
   state.mode = 'aim';
-  state.end = 2; state.hammer = 1;
-  state.score = [2, 1]; state.thrown = [4, 4];
+  state.end = 6; state.hammer = 1;
+  state.score = [4, 3]; state.thrown = [4, 4];
   state.stones = [
     placed(1, SHEET.houseX - 18, SHEET.centerY + 6, 0.5),
     placed(0, SHEET.houseX + 58, SHEET.centerY - 44, 1.9),
@@ -73,7 +87,7 @@ export function stageAim(state) {
   state.weight = 72;
   state.turn = 1;
   state.trail = trailBehind(700, SHEET.centerY + 120, 8);
-  state.callout = 'TAKEOUT CALLED';
+  state.callout = 'SEMI-FINAL · TAKEOUT CALLED';
   state.calloutColor = '#f2b544';
   state.message = 'Mouse aims · wheel sets weight · Q/E curl · SPACE throws';
   return state;
@@ -82,9 +96,10 @@ export function stageAim(state) {
 // Sweep: a light draw being dragged over the hog line by hard
 // sweeping, trail bright behind the brushes.
 export function stageSweep(state) {
+  vsRival(state, 2, 10);
   state.mode = 'sliding';
-  state.end = 4; state.hammer = 0;
-  state.score = [5, 5]; state.thrown = [7, 8];
+  state.end = 10; state.hammer = 0;
+  state.score = [7, 7]; state.thrown = [7, 8];
   state.stones = [
     placed(1, SHEET.houseX + 10, SHEET.centerY - 20, 0.3),
     placed(0, SHEET.houseX - 52, SHEET.centerY + 44, 1.6),
@@ -99,18 +114,19 @@ export function stageSweep(state) {
   state.liveStone = live;
   state.sweeping = true;
   state.trail = trailBehind(live.x - 16, live.y, 20);
-  state.callout = 'HARD! SWEEP IT HOME!';
+  state.callout = 'END 10 · HARD! SWEEP IT HOME!';
   state.calloutColor = '#e4572e';
-  state.message = 'Last stone of the match — sweep it into the house!';
+  state.message = 'Last stone of the final — sweep it into the house!';
   return state;
 }
 
 // Score: end complete, counting stones ringed in the house,
 // scoreboard and hammer for the next end on the panel.
 export function stageScore(state) {
+  vsRival(state, 2, 10);
   state.mode = 'endScore';
-  state.end = 3; state.hammer = 0; state.nextHammer = 1;
-  state.score = [6, 3]; state.thrown = [8, 8];
+  state.end = 8; state.hammer = 0; state.nextHammer = 1;
+  state.score = [8, 5]; state.thrown = [8, 8];
   state.endResult = { team: 0, points: 2 };
   state.stones = [
     placed(0, SHEET.houseX - 4, SHEET.centerY + 8, 0.4),
@@ -121,7 +137,7 @@ export function stageScore(state) {
     placed(1, 820, SHEET.centerY + 92, 2.0),
   ];
   state.trail = trailBehind(940, SHEET.centerY + 30, 10);
-  state.message = 'SENJA scores 2 · hammer to ARUS';
+  state.message = 'SENJA scores 2 · hammer to GERHANA for end 9';
   return state;
 }
 

@@ -1,8 +1,12 @@
 // Senja Stonehouse — match flow and input. You skip SENJA (coral)
-// against the ARUS skip over four ends: aim, weight, curl, throw,
-// sweep, and live with where the granite stops.
+// through a three-skip tournament (6, 8, then 10 ends), a quick
+// 10-end championship match, or twelve one-stone shot drills:
+// aim, weight, curl, throw, sweep, and live with where it stops.
 
-import { VIEW, SHEET, TEAMS, MATCH, weightLabel } from './config.js';
+import {
+  VIEW, SHEET, TEAMS, MATCH, RIVALS, TOURNAMENT, weightLabel,
+} from './config.js';
+import { DRILLS, gradeDrill, drillStarsTotal } from './drills.js';
 import {
   makeStone, releaseStone, stepStone, collideStones, anyMoving,
   settleStones, scoreEnd, inFreeGuardZone,
@@ -29,6 +33,9 @@ function rand() {
 
 const state = {
   mode: 'title',
+  gameKind: 'tournament', // tournament | quick | drills
+  rival: 0, matchEnds: RIVALS[0].ends, ladder: [null, null, null],
+  drill: 0, drillResults: [], drillResult: null, drillBefore: [],
   end: 1, hammer: 0, nextHammer: 1,
   score: [0, 0], thrown: [0, 0], endScores: [],
   stones: [], liveStone: null, turnTeam: 1,
@@ -52,12 +59,71 @@ function callout(text, color = '#f2b544') {
   state.calloutColor = color;
 }
 
+// The opponent's colours and name ride in TEAMS[1] so every
+// renderer and message follows the current rival automatically.
+export function setOpponent(index) {
+  state.rival = index;
+  const r = RIVALS[index];
+  Object.assign(TEAMS[1], {
+    name: r.name, short: r.short, color: r.color,
+    dark: r.dark, light: r.light,
+  });
+}
+
 export function newMatch() {
   state.score = [0, 0];
   state.endScores = [];
   state.end = 1;
   state.hammer = 0; // Senja opens with hammer
   startEnd();
+}
+
+export function startTournament() {
+  state.gameKind = 'tournament';
+  state.ladder = [null, null, null];
+  setOpponent(0);
+  state.matchEnds = RIVALS[0].ends;
+  callout(`${TOURNAMENT[0]} — SENJA vs ${RIVALS[0].name}`, '#f2b544');
+  newMatch();
+}
+
+export function startQuick() {
+  state.gameKind = 'quick';
+  setOpponent(2); // straight to the master, full 10 ends
+  state.matchEnds = MATCH.ends;
+  callout('CHAMPIONSHIP MATCH — 10 ENDS vs GERHANA', '#f2b544');
+  newMatch();
+}
+
+export function startDrills() {
+  state.gameKind = 'drills';
+  setOpponent(2);
+  state.drill = 0;
+  state.drillResults = [];
+  startDrill();
+}
+
+export function startDrill() {
+  const drill = DRILLS[state.drill];
+  state.mode = 'aim';
+  state.end = state.drill + 1;
+  state.matchEnds = DRILLS.length;
+  state.hammer = 0;
+  state.score = [drillStarsTotal(state.drillResults), DRILLS.length * 3];
+  state.thrown = [0, 0];
+  state.stones = drill.stones.map(([team, x, y]) => {
+    const s = makeStone(team, x, y);
+    s.delivered = true; s.spinAngle = (x + y) % 3;
+    return s;
+  });
+  state.drillBefore = [...state.stones];
+  state.liveStone = null;
+  state.trail = [];
+  state.particles = [];
+  state.drillResult = null;
+  callout(`DRILL ${state.drill + 1}/${DRILLS.length} — ${drill.name.toUpperCase()}`,
+    '#f2b544');
+  say(`${drill.brief} One stone. Aim, weight, SPACE.`);
 }
 
 export function startEnd() {
@@ -93,11 +159,11 @@ export function nextTurn() {
   } else {
     state.mode = 'aiThink';
     state.aiTimer = 1.0;
-    const shot = chooseAiShot(state, rand);
+    const shot = chooseAiShot(state, rand, RIVALS[state.rival]);
     state.aiShot = shot;
     state.aiCall = shot.call;
-    callout(`ARUS CALLS ${shot.call}`, TEAMS[1].color);
-    say(`Arus skip calls ${shot.call.toLowerCase()}…`);
+    callout(`${TEAMS[1].name} CALLS ${shot.call}`, TEAMS[1].color);
+    say(`${TEAMS[1].name} skip calls ${shot.call.toLowerCase()}…`);
   }
 }
 
@@ -117,7 +183,7 @@ export function throwStone(team, aimY, weight, turn, call) {
   callout(call || weightLabel(weight), TEAMS[team].color);
   say(team === 0
     ? 'Stone away — HOLD space or mouse to sweep!'
-    : `Arus stone away (${(call || '').toLowerCase()}).`);
+    : `${TEAMS[1].name} stone away (${(call || '').toLowerCase()}).`);
   playRelease();
 }
 
@@ -144,6 +210,18 @@ function finishDelivery() {
   state.thrown[team] += 1;
   state.sweeping = false;
   setRumble(0, false);
+  if (state.gameKind === 'drills') {
+    const drill = DRILLS[state.drill];
+    const result = gradeDrill(drill, state.drillBefore, stone, state.stones);
+    state.drillResult = result;
+    state.drillResults[state.drill] = result.stars;
+    state.score = [drillStarsTotal(state.drillResults), DRILLS.length * 3];
+    state.mode = 'drillResult';
+    callout('');
+    say(`${result.headline} — ${result.why}`);
+    playChime(result.stars > 0);
+    return;
+  }
   const hogged = removed.includes(stone) && !state.touched
     && stone.x < SHEET.hogX;
   const note = fgzNote || (hogged ? 'Hogged out — short of the hog line. '
@@ -176,10 +254,40 @@ export function finishEnd(note = '') {
 
 function advancePanel() {
   ensureAudio();
-  if (state.mode === 'title') { newMatch(); return; }
-  if (state.mode === 'matchEnd') { newMatch(); return; }
+  if (state.mode === 'title') { startTournament(); return; }
+  if (state.mode === 'drillResult') {
+    if (state.drill >= DRILLS.length - 1) {
+      state.mode = 'drillsEnd';
+      callout('');
+      say(`Drills complete: ${drillStarsTotal(state.drillResults)} of ${DRILLS.length * 3} stars.`);
+      playChime(true);
+    } else {
+      state.drill += 1;
+      startDrill();
+    }
+    return;
+  }
+  if (state.mode === 'drillsEnd') { stageTitle(); return; }
+  if (state.mode === 'matchEnd') {
+    // Tournament: a win climbs the ladder, a loss ends the run.
+    if (state.gameKind === 'tournament' && state.score[0] > state.score[1]
+        && state.rival < RIVALS.length - 1) {
+      state.ladder[state.rival] = [...state.score];
+      setOpponent(state.rival + 1);
+      state.matchEnds = RIVALS[state.rival].ends;
+      callout(`${TOURNAMENT[state.rival]} — SENJA vs ${TEAMS[1].name}`,
+        '#f2b544');
+      newMatch();
+    } else if (state.gameKind === 'tournament') {
+      state.ladder[state.rival] = [...state.score];
+      stageTitle();
+    } else {
+      startQuick();
+    }
+    return;
+  }
   if (state.mode === 'endScore') {
-    if (state.end >= MATCH.ends) {
+    if (state.end >= state.matchEnds) {
       state.mode = 'matchEnd';
       callout('');
       const winner = state.score[0] === state.score[1] ? -1
@@ -232,7 +340,7 @@ function update(dt) {
   const live = state.liveStone;
   state.sweeping = live && live.team === 0
     ? (keys.has('Space') || mouseDown)
-    : aiWantsSweep(state.aiCall, live);
+    : aiWantsSweep(state.aiCall, live, RIVALS[state.rival]);
 
   const steps = Math.max(1, Math.round(dt / (1 / 240)));
   const h = dt / steps;
@@ -301,8 +409,8 @@ canvas.addEventListener('pointerdown', (event) => {
   ensureAudio();
   mouseDown = true;
   if (state.help) { state.help = false; return; }
-  if (state.mode === 'title' || state.mode === 'endScore'
-      || state.mode === 'matchEnd') {
+  if (['title', 'endScore', 'matchEnd', 'drillResult', 'drillsEnd']
+    .includes(state.mode)) {
     advancePanel();
     return;
   }
@@ -331,7 +439,17 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (state.help) return;
-  if (code === 'KeyR' && state.mode !== 'title') { newMatch(); return; }
+  if (state.mode === 'title') {
+    if (code === 'Digit1') { startTournament(); return; }
+    if (code === 'Digit2') { startDrills(); return; }
+    if (code === 'Digit3') { startQuick(); return; }
+  }
+  if (code === 'KeyR' && state.mode !== 'title') {
+    if (state.gameKind === 'drills') startDrills();
+    else if (state.gameKind === 'quick') startQuick();
+    else startTournament();
+    return;
+  }
   if (state.mode === 'aim') {
     if (code === 'ArrowUp' || code === 'KeyW') {
       state.weight = Math.min(96, state.weight + 2);
@@ -351,7 +469,8 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if ((code === 'Space' || code === 'Enter')
-      && ['title', 'endScore', 'matchEnd'].includes(state.mode)) {
+      && ['title', 'endScore', 'matchEnd', 'drillResult', 'drillsEnd']
+        .includes(state.mode)) {
     event.preventDefault();
     advancePanel();
   }
@@ -370,8 +489,12 @@ resize();
 // Title backdrop: a finished-looking house behind the panel.
 function stageTitle() {
   state.mode = 'title';
+  state.gameKind = 'tournament';
+  setOpponent(0);
+  state.matchEnds = RIVALS[0].ends;
   state.end = 1; state.hammer = 0;
   state.score = [0, 0]; state.thrown = [0, 0];
+  state.callout = '';
   state.stones = [];
   const deco = [
     [1, SHEET.houseX - 8, SHEET.centerY - 14], [0, SHEET.houseX + 46, SHEET.centerY + 34],

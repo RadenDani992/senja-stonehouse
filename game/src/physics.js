@@ -2,7 +2,7 @@
 // collisions. Pure functions over plain stone objects so the aim
 // preview can run the exact same integrator the live slide uses.
 
-import { SHEET, PHYSICS, weightToSpeed } from './config.js';
+import { SHEET, PHYSICS, ICE, weightToSpeed } from './config.js';
 
 export function makeStone(team, x, y) {
   return {
@@ -38,10 +38,13 @@ export function stepStone(stone, dt, sweeping) {
     return;
   }
   const ux = stone.vx / speed, uy = stone.vy / speed;
-  const drag = PHYSICS.friction * (sweeping ? 0.82 : 1);
+  // The sheet itself scales drag and bite: Frostbite kills both
+  // run and curl, Glass Ice lets the stone run and swing.
+  const drag = PHYSICS.friction * ICE.friction * (sweeping ? 0.82 : 1);
   // Curl grows as the stone slows: the handle bites late.
   const late = Math.max(0, 1 - speed / (stone.releaseSpeed || 420));
-  const curl = stone.turn * PHYSICS.curl * (0.25 + late * 1.15) * (sweeping ? 0.6 : 1);
+  const curl = stone.turn * PHYSICS.curl * ICE.curl
+    * (0.25 + late * 1.15) * (sweeping ? 0.6 : 1);
   stone.vx += (-uy * curl - ux * drag) * dt;
   stone.vy += (ux * curl - uy * drag) * dt;
   stone.x += stone.vx * dt;

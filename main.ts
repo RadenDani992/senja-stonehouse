@@ -4,11 +4,13 @@
 // The game lives in game/ as plain static files (index.html, style.css
 // and the ES modules under game/src/: config, physics, ai, drills,
 // audio, render, shots, main). It plays offline in desktop Chrome
-// with keyboard and mouse: a three-skip tournament (ARUS over 6
-// ends, LENTERA over 8, GERHANA the Eclipse Master over the full
-// 10), a quick 10-end championship match, and twelve one-stone
-// shot drills graded to 36 stars. Eight stones each end, hammer
-// throws last, aim/weight/curl calls, sweeping that carries a
+// with keyboard and mouse: a four-skip tournament (ARUS 6 ends,
+// LENTERA 8, FAJAR 10, GERHANA the Eclipse Master in the Eclipse
+// Challenge), a quick 10-end championship match, eighteen
+// one-stone shot drills graded to 54 stars, a Shot Lab sandbox,
+// four sheets of ice that change drag and curl, and six preset
+// shot calls. Eight stones each end, hammer throws last,
+// aim/weight/curl calls, sweeping that carries a
 // stone farther and straighter, free-guard protection, peels,
 // freezes, takeouts, draws and closest-stone scoring, all drawn
 // and sounded procedurally with no assets and no network request.

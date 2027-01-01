@@ -1,15 +1,18 @@
 // Senja Stonehouse — match flow and input. You skip SENJA (coral)
-// through a three-skip tournament (6, 8, then 10 ends), a quick
-// 10-end championship match, or twelve one-stone shot drills:
-// aim, weight, curl, throw, sweep, and live with where it stops.
+// through a four-skip tournament (6, 8, 10, 10 ends), a quick
+// 10-end championship match, eighteen one-stone shot drills, or
+// the Shot Lab sandbox — on four sheets of ice. Aim, weight,
+// curl, throw, sweep, and live with where it stops.
 
 import {
-  VIEW, SHEET, TEAMS, MATCH, RIVALS, TOURNAMENT, weightLabel,
+  VIEW, SHEET, TEAMS, MATCH, RIVALS, TOURNAMENT, ICE, setIce,
+  weightLabel,
 } from './config.js';
 import { DRILLS, gradeDrill, drillStarsTotal } from './drills.js';
 import {
   makeStone, releaseStone, stepStone, collideStones, anyMoving,
-  settleStones, scoreEnd, inFreeGuardZone,
+  settleStones, scoreEnd, inFreeGuardZone, distanceToButton,
+  shotStone,
 } from './physics.js';
 import { chooseAiShot, aiWantsSweep } from './ai.js';
 import { drawGame, countingLabel } from './render.js';
@@ -33,9 +36,11 @@ function rand() {
 
 const state = {
   mode: 'title',
-  gameKind: 'tournament', // tournament | quick | drills
-  rival: 0, matchEnds: RIVALS[0].ends, ladder: [null, null, null],
+  gameKind: 'tournament', // tournament | quick | drills | lab
+  rival: 0, matchEnds: RIVALS[0].ends, ladder: [null, null, null, null],
   drill: 0, drillResults: [], drillResult: null, drillBefore: [],
+  lab: { shots: 0, totalDist: 0, best: null, counting: 0 },
+  shotCall: '',
   end: 1, hammer: 0, nextHammer: 1,
   score: [0, 0], thrown: [0, 0], endScores: [],
   stones: [], liveStone: null, turnTeam: 1,
@@ -80,7 +85,7 @@ export function newMatch() {
 
 export function startTournament() {
   state.gameKind = 'tournament';
-  state.ladder = [null, null, null];
+  state.ladder = [null, null, null, null];
   setOpponent(0);
   state.matchEnds = RIVALS[0].ends;
   callout(`${TOURNAMENT[0]} — SENJA vs ${RIVALS[0].name}`, '#f2b544');
@@ -89,7 +94,7 @@ export function startTournament() {
 
 export function startQuick() {
   state.gameKind = 'quick';
-  setOpponent(2); // straight to the master, full 10 ends
+  setOpponent(3); // straight to the master, full 10 ends
   state.matchEnds = MATCH.ends;
   callout('CHAMPIONSHIP MATCH — 10 ENDS vs GERHANA', '#f2b544');
   newMatch();
@@ -97,7 +102,7 @@ export function startQuick() {
 
 export function startDrills() {
   state.gameKind = 'drills';
-  setOpponent(2);
+  setOpponent(3);
   state.drill = 0;
   state.drillResults = [];
   startDrill();
@@ -124,6 +129,82 @@ export function startDrill() {
   callout(`DRILL ${state.drill + 1}/${DRILLS.length} — ${drill.name.toUpperCase()}`,
     '#f2b544');
   say(`${drill.brief} One stone. Aim, weight, SPACE.`);
+}
+
+// The Shot Lab: an open practice sheet. Throw as many stones as
+// you like at a staged house, read the ice, chase your average
+// distance to the button. Backspace clears, I changes the sheet.
+export function startLab() {
+  state.gameKind = 'lab';
+  setOpponent(3);
+  state.mode = 'aim';
+  state.end = 1;
+  state.matchEnds = 1;
+  state.hammer = 0;
+  state.score = [0, 0];
+  state.thrown = [0, 0];
+  state.lab = { shots: 0, totalDist: 0, best: null, counting: 0 };
+  state.stones = [
+    [1, SHEET.houseX - 12, SHEET.centerY - 18],
+    [1, SHEET.houseX + 52, SHEET.centerY + 40],
+    [0, 884, SHEET.centerY - 6],
+  ].map(([team, x, y]) => {
+    const s = makeStone(team, x, y);
+    s.delivered = true; s.spinAngle = (x + y) % 3;
+    return s;
+  });
+  state.liveStone = null;
+  state.trail = [];
+  state.particles = [];
+  callout(`SHOT LAB — ${ICE.name}`, '#f2b544');
+  say('Shot Lab: throw freely. I changes ice, Backspace clears, R resets.');
+}
+
+export function clearLab() {
+  state.stones = state.stones.filter((s) => s === state.liveStone);
+  state.mode = 'aim';
+  say('Sheet cleared. Throw again — read the ice first.');
+}
+
+// Six calls a skip actually makes, on Z X C V B N: each presets
+// aim and weight for the house as it stands, then you adjust.
+export const SHOT_CALLS = [
+  ['KeyZ', 'CENTRE GUARD'], ['KeyX', 'DRAW TO BUTTON'],
+  ['KeyC', 'FREEZE'], ['KeyV', 'HIT & ROLL'],
+  ['KeyB', 'TAKEOUT'], ['KeyN', 'PEEL'],
+];
+
+export function applyShotCall(code) {
+  const entry = SHOT_CALLS.find(([k]) => k === code);
+  if (!entry) return false;
+  const [, name] = entry;
+  const shot = shotStone(state.stones);
+  const targetY = shot ? shot.y : SHEET.centerY;
+  state.shotCall = name;
+  if (name === 'CENTRE GUARD') {
+    state.aimY = SHEET.centerY - state.turn * 18;
+    state.weight = 31;
+  } else if (name === 'DRAW TO BUTTON') {
+    state.aimY = SHEET.centerY - state.turn * 44;
+    state.weight = 46;
+  } else if (name === 'FREEZE') {
+    state.aimY = targetY - state.turn * 42;
+    state.weight = 47;
+  } else if (name === 'HIT & ROLL') {
+    state.aimY = targetY - state.turn * 34;
+    state.weight = 60;
+  } else if (name === 'TAKEOUT') {
+    state.aimY = targetY - state.turn * 40;
+    state.weight = 72;
+  } else if (name === 'PEEL') {
+    const guard = state.stones.find((s) => !s.out && s.team === 1
+      && s.x > SHEET.hogX && s.x < SHEET.houseX - SHEET.houseR);
+    state.aimY = (guard ? guard.y : targetY) - state.turn * 30;
+    state.weight = 86;
+  }
+  callout(`CALL: ${name}`, TEAMS[0].color);
+  say(`Skip calls ${name.toLowerCase()} — adjust, then SPACE.`);
+  return true;
 }
 
 export function startEnd() {
@@ -210,6 +291,27 @@ function finishDelivery() {
   state.thrown[team] += 1;
   state.sweeping = false;
   setRumble(0, false);
+  if (state.gameKind === 'lab') {
+    const d = stone.out ? 999 : Math.round(distanceToButton(stone));
+    state.lab.shots += 1;
+    if (!stone.out) {
+      state.lab.totalDist += d;
+      state.lab.best = state.lab.best === null ? d
+        : Math.min(state.lab.best, d);
+      if (shotStone(state.stones) === stone) state.lab.counting += 1;
+    }
+    state.score = [state.lab.counting, state.lab.shots];
+    state.mode = 'aim';
+    state.liveStone = null;
+    const avg = state.lab.shots
+      ? Math.round(state.lab.totalDist
+        / Math.max(1, state.lab.shots)) : 0;
+    callout(`SHOT LAB — ${ICE.name}`, '#f2b544');
+    say(stone.out
+      ? `Out. ${state.lab.shots} shots, best ${state.lab.best ?? '—'} from the button.`
+      : `${d} from the button. ${state.lab.shots} shots, avg ${avg}, best ${state.lab.best}. Throw again.`);
+    return;
+  }
   if (state.gameKind === 'drills') {
     const drill = DRILLS[state.drill];
     const result = gradeDrill(drill, state.drillBefore, stone, state.stones);
@@ -439,14 +541,28 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (state.help) return;
+  if (code === 'KeyI' && ['title', 'aim'].includes(state.mode)) {
+    const ice = setIce(ICE.index + 1);
+    callout(`ICE: ${ice.name}`, '#9fe3ea');
+    say(`${ice.name} — ${ice.blurb}`);
+    return;
+  }
   if (state.mode === 'title') {
     if (code === 'Digit1') { startTournament(); return; }
     if (code === 'Digit2') { startDrills(); return; }
     if (code === 'Digit3') { startQuick(); return; }
+    if (code === 'Digit4') { startLab(); return; }
+  }
+  if (code === 'Backspace' && state.gameKind === 'lab'
+      && state.mode === 'aim') {
+    event.preventDefault();
+    clearLab();
+    return;
   }
   if (code === 'KeyR' && state.mode !== 'title') {
     if (state.gameKind === 'drills') startDrills();
     else if (state.gameKind === 'quick') startQuick();
+    else if (state.gameKind === 'lab') startLab();
     else startTournament();
     return;
   }
@@ -461,6 +577,7 @@ window.addEventListener('keydown', (event) => {
       state.aimY = Math.min(SHEET.bottom - 26, state.aimY + 8);
     } else if (code === 'KeyQ') state.turn = -1;
     else if (code === 'KeyE') state.turn = 1;
+    else if (applyShotCall(code)) { /* six skip calls, Z X C V B N */ }
     else if (code === 'Space' || code === 'Enter') {
       event.preventDefault();
       throwStone(0, state.aimY, state.weight, state.turn,

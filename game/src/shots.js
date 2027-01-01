@@ -64,7 +64,7 @@ export function stageCover(state) {
   state.trail = trailBehind(live.x - 18, live.y + 4, 18);
   state.callout = 'FINAL · DRAW BEHIND THE GUARD!';
   state.calloutColor = '#e4572e';
-  state.message = 'HOLD to sweep — farther and straighter · GERHANA is shot rock';
+  state.message = 'HOLD to sweep — farther and straighter · FAJAR is shot rock';
   return state;
 }
 
@@ -96,7 +96,7 @@ export function stageAim(state) {
 // Sweep: a light draw being dragged over the hog line by hard
 // sweeping, trail bright behind the brushes.
 export function stageSweep(state) {
-  vsRival(state, 2, 10);
+  vsRival(state, 3, 10);
   state.mode = 'sliding';
   state.end = 10; state.hammer = 0;
   state.score = [7, 7]; state.thrown = [7, 8];
@@ -114,16 +114,16 @@ export function stageSweep(state) {
   state.liveStone = live;
   state.sweeping = true;
   state.trail = trailBehind(live.x - 16, live.y, 20);
-  state.callout = 'END 10 · HARD! SWEEP IT HOME!';
+  state.callout = 'ECLIPSE CHALLENGE · SWEEP IT HOME!';
   state.calloutColor = '#e4572e';
-  state.message = 'Last stone of the final — sweep it into the house!';
+  state.message = 'Last stone vs GERHANA — sweep it into the house!';
   return state;
 }
 
 // Score: end complete, counting stones ringed in the house,
 // scoreboard and hammer for the next end on the panel.
 export function stageScore(state) {
-  vsRival(state, 2, 10);
+  vsRival(state, 3, 10);
   state.mode = 'endScore';
   state.end = 8; state.hammer = 0; state.nextHammer = 1;
   state.score = [8, 5]; state.thrown = [8, 8];
@@ -137,7 +137,7 @@ export function stageScore(state) {
     placed(1, 820, SHEET.centerY + 92, 2.0),
   ];
   state.trail = trailBehind(940, SHEET.centerY + 30, 10);
-  state.message = 'SENJA scores 2 · hammer to GERHANA for end 9';
+  state.message = 'SENJA scores 2 · hammer to GERHANA, Eclipse Challenge';
   return state;
 }
 

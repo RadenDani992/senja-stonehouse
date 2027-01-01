@@ -3,7 +3,7 @@
 // in the sport's own spirit. Procedural only — no image assets.
 
 import {
-  VIEW, SHEET, TEAMS, MATCH, RIVALS, TOURNAMENT, weightLabel,
+  VIEW, SHEET, TEAMS, MATCH, RIVALS, TOURNAMENT, ICE, weightLabel,
 } from './config.js';
 import { predictPath, inHouse, distanceToButton } from './physics.js';
 import { DRILLS } from './drills.js';
@@ -233,12 +233,16 @@ export function drawScoreboard(ctx, state) {
   text(ctx, 'SENJA STONEHOUSE', 62, 31, 21, '#f2b544');
   const hammerTeam = TEAMS[state.hammer];
   const stage = state.gameKind === 'drills'
-    ? `DRILL ${state.end} / ${DRILLS.length}`
-    : state.gameKind === 'tournament'
-      ? `${TOURNAMENT[state.rival]} · END ${state.end} / ${state.matchEnds}`
-      : `END ${state.end} / ${state.matchEnds}`;
-  text(ctx, stage, 452, 31, 17, PAPER, 'center');
-  text(ctx, `🔨 HAMMER ${hammerTeam.name}`, 668, 31, 17, hammerTeam.light, 'center');
+    ? `DRILL ${state.end} / ${DRILLS.length} · ${ICE.name}`
+    : state.gameKind === 'lab'
+      ? `SHOT LAB · ${ICE.name}`
+      : state.gameKind === 'tournament'
+        ? `${TOURNAMENT[state.rival]} · END ${state.end} / ${state.matchEnds}`
+        : `END ${state.end} / ${state.matchEnds} · ${ICE.name}`;
+  text(ctx, stage, 452, 31, 16, PAPER, 'center');
+  text(ctx, state.gameKind === 'lab'
+    ? `🎯 BEST ${state.lab.best ?? '—'}`
+    : `🔨 HAMMER ${hammerTeam.name}`, 668, 31, 17, hammerTeam.light, 'center');
   // Score in the sport's own board style, with stones still to throw.
   for (let t = 0; t < 2; t++) {
     const x = 842 + t * 196;
@@ -288,25 +292,25 @@ function panel(ctx, w, h) {
 }
 
 export function drawTitle(ctx, state, time) {
-  const { x, y } = panel(ctx, 820, 348);
+  const { x, y } = panel(ctx, 980, 348);
   text(ctx, 'SENJA STONEHOUSE', 640, y + 46, 44, '#f2b544', 'center');
-  text(ctx, 'Tournament curling at dusk · you are SENJA, the coral stones',
+  text(ctx, '4 skips · 4 sheets of ice · 18 drills · Shot Lab — you are SENJA',
     640, y + 82, 19, PAPER, 'center', 'normal');
-  // The ladder: three skips, 6 then 8 then 10 ends.
+  // The ladder: four skips, 6 then 8 then 10 then 10 ends.
   RIVALS.forEach((r, i) => {
-    const rx = 640 + (i - 1) * 262;
+    const rx = 640 + (i - 1.5) * 238;
     ctx.fillStyle = 'rgba(253,246,233,0.07)';
-    roundRect(ctx, rx - 122, y + 102, 244, 92, 12); ctx.fill();
+    roundRect(ctx, rx - 112, y + 102, 224, 92, 12); ctx.fill();
     ctx.strokeStyle = r.color; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = r.color;
     ctx.beginPath(); ctx.arc(rx, y + 126, 13, 0, Math.PI * 2); ctx.fill();
-    text(ctx, `${TOURNAMENT[i]} · ${r.ends} ENDS`, rx, y + 152, 15, '#f2b544', 'center');
-    text(ctx, `${r.name} — ${r.title}`, rx, y + 174, 18, PAPER, 'center');
+    text(ctx, `${TOURNAMENT[i]} · ${r.ends} ENDS`, rx, y + 152, 14, '#f2b544', 'center');
+    text(ctx, `${r.name} — ${r.title}`, rx, y + 174, 17, PAPER, 'center');
   });
   const lines = [
-    '1  TOURNAMENT — beat all three skips      2  12 SHOT DRILLS, 36 stars',
-    '3  CHAMPIONSHIP — 10 ends vs GERHANA      Mouse aims · wheel weight · Q/E curl',
-    'SPACE throws — HOLD to sweep: farther, straighter · hammer last · closest scores',
+    '1 TOURNAMENT — beat all four skips    2  18 SHOT DRILLS, 54 stars',
+    '3 CHAMPIONSHIP — 10 ends vs GERHANA    4  SHOT LAB sandbox',
+    `I ice: ${ICE.name} · Z X C V B N six shot calls · SPACE throw, HOLD sweep`,
   ];
   lines.forEach((l, i) => text(ctx, l, 640, y + 228 + i * 28, 17.5, '#cfe0ee', 'center', 'normal'));
   const pulse = 1 + Math.sin(time * 3.2) * 0.03;
@@ -385,16 +389,19 @@ export function drawDrillPanel(ctx, state) {
 }
 
 export function drawDrillsEnd(ctx, state) {
-  const { y } = panel(ctx, 660, 284);
+  const { y } = panel(ctx, 760, 284);
   const total = state.drillResults.reduce((a, s) => a + (s || 0), 0);
-  text(ctx, '12 SHOT DRILLS COMPLETE', 640, y + 46, 21, '#f2b544', 'center');
+  text(ctx, `${DRILLS.length} SHOT DRILLS COMPLETE`, 640, y + 46, 21, '#f2b544', 'center');
   text(ctx, `${total} / ${DRILLS.length * 3} STARS`, 640, y + 100, 46, PAPER, 'center');
-  const grid = DRILLS.map((d, i) =>
-    `${i + 1}:${'★'.repeat(state.drillResults[i] || 0)}${'☆'.repeat(3 - (state.drillResults[i] || 0))}`)
-    .join('   ');
-  text(ctx, grid, 640, y + 146, 17, '#f2b544', 'center', 'normal');
-  text(ctx, total >= 30 ? 'Master of the practice sheet.'
-    : total >= 20 ? 'A skip the tournament should fear.'
+  for (let row = 0; row < 2; row++) {
+    const grid = DRILLS.slice(row * 9, row * 9 + 9).map((d, j) => {
+      const i = row * 9 + j;
+      return `${i + 1}:${'★'.repeat(state.drillResults[i] || 0)}${'☆'.repeat(3 - (state.drillResults[i] || 0))}`;
+    }).join('   ');
+    text(ctx, grid, 640, y + 138 + row * 26, 16, '#f2b544', 'center', 'normal');
+  }
+  text(ctx, total >= 45 ? 'Master of the practice sheet.'
+    : total >= 30 ? 'A skip the tournament should fear.'
       : 'The drills are always open. Run them again.',
   640, y + 184, 18, '#cfe0ee', 'center', 'normal');
   ctx.fillStyle = TEAMS[0].color;
@@ -403,7 +410,7 @@ export function drawDrillsEnd(ctx, state) {
 }
 
 export function drawHelp(ctx) {
-  const { y } = panel(ctx, 700, 300);
+  const { y } = panel(ctx, 760, 348);
   text(ctx, 'HOW TO CALL THE SHOT', 640, y + 42, 28, '#f2b544', 'center');
   const lines = [
     'Aim: mouse (or ←/→) moves the skip\'s broom in the house.',
@@ -414,12 +421,15 @@ export function drawHelp(ctx) {
     'slides — sweeping carries it farther and holds it straighter.',
     'Only the closest stone scores. Hammer throws last each end.',
     'First four stones: free guards cannot be taken out.',
-    'Title: 1 tournament (3 skips, 6/8/10 ends) · 2 twelve drills',
-    '· 3 championship 10 ends vs GERHANA, the Eclipse Master.',
+    'Title: 1 tournament (4 skips, 6/8/10/10 ends) · 2 eighteen drills',
+    '· 3 championship 10 ends vs GERHANA · 4 Shot Lab sandbox.',
+    'I changes the ice: Classic, Frostbite, Glass, Lantern Melt.',
+    'Six shot calls: Z guard · X draw · C freeze · V hit & roll',
+    '· B takeout · N peel. Each presets aim and weight.',
   ];
   lines.forEach((l, i) =>
-    text(ctx, l, 640, y + 82 + i * 26, 17.5, '#e8f0f7', 'center', 'normal'));
-  text(ctx, 'H / Esc to close · M mute · R restart', 640, y + 272, 16, '#f2b544', 'center');
+    text(ctx, l, 640, y + 80 + i * 25, 17, '#e8f0f7', 'center', 'normal'));
+  text(ctx, 'H / Esc to close · M mute · R restart', 640, y + 322, 16, '#f2b544', 'center');
 }
 
 export function drawShotCallout(ctx, state) {

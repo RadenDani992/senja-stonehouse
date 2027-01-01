@@ -1,4 +1,4 @@
-// Twelve shot drills: one stone, one called shot, three stars.
+// Eighteen shot drills: one stone, one called shot, three stars.
 // Each drill stages a real position and grades where the granite
 // finishes — the practice sheet beside the tournament rink.
 
@@ -40,6 +40,24 @@ export const DRILLS = [
   { name: 'Eclipse Shot', kind: 'behindGuard',
     stones: [[0, 884, C + 2], [1, H - 8, C - 14], [1, H + 48, C + 36]],
     brief: 'The master guards the button. Curl behind yours and steal it.' },
+  { name: 'Runback Takeout', kind: 'takeout',
+    stones: [[1, H - 44, C - 6], [0, H - 96, C - 10]],
+    brief: 'Their shot hides behind your stone. Run yours back into it.' },
+  { name: 'Corner Freeze', kind: 'freeze', stones: [[1, H + 30, C - 58]],
+    brief: 'Freeze onto the corner stone without spilling it out.' },
+  { name: 'Guard the Count', kind: 'guard',
+    stones: [[0, H - 18, C + 16], [0, H + 36, C - 34]],
+    brief: 'You count two. Lay the centre guard and lock the end.' },
+  { name: 'Peel and Stay', kind: 'peel',
+    stones: [[1, 876, C + 30], [0, H - 6, C - 18]],
+    brief: 'Peel their corner guard. Yours is already shot — protect it.' },
+  { name: 'The Surgeon Draw', kind: 'button',
+    stones: [[1, H - 20, C - 44], [1, H - 20, C + 44], [1, H + 52, C]],
+    brief: 'Fajar walls the house. Split the gap and take the button.' },
+  { name: 'Championship Stone', kind: 'behindGuard',
+    stones: [[0, 888, C - 4], [1, H - 4, C + 8], [1, H + 44, C - 38],
+      [1, H - 52, C + 52]],
+    brief: 'End 10, down one, hammer in hand. Behind cover for the title.' },
 ];
 
 function starsFor(value, gold, silver) {

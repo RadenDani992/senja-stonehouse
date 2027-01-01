@@ -19,7 +19,7 @@ export const TEAMS = [
   { id: 1, name: 'ARUS', short: 'ARU', color: '#177e89', dark: '#0b4a52', light: '#9fe3ea' },
 ];
 
-// The tournament ladder: three skips, three temperaments. `error`
+// The tournament ladder: four skips, four temperaments. `error`
 // scales how human their misses are, `aggression` how eagerly they
 // take out instead of drawing, `sweep` how hard their sweepers work.
 export const RIVALS = [
@@ -36,6 +36,12 @@ export const RIVALS = [
     blurb: 'Guards first, then freezes behind them. Sweeps hard.',
   },
   {
+    name: 'FAJAR', short: 'FAJ', title: 'Dawn Surgeon', ends: 10,
+    color: '#c94f7c', dark: '#6e2440', light: '#ffc2d4',
+    error: 0.62, aggression: 0.8, sweep: 1.15,
+    blurb: 'Surgical draws and hit-and-rolls. Rarely gives a miss.',
+  },
+  {
     name: 'GERHANA', short: 'GER', title: 'Eclipse Master', ends: 10,
     color: '#6d4fa1', dark: '#372457', light: '#d3bdf2',
     error: 0.5, aggression: 0.92, sweep: 1.3,
@@ -43,7 +49,33 @@ export const RIVALS = [
   },
 ];
 
-export const TOURNAMENT = ['QUARTER-FINAL', 'SEMI-FINAL', 'THE FINAL'];
+export const TOURNAMENT = [
+  'QUARTER-FINAL', 'SEMI-FINAL', 'THE FINAL', 'ECLIPSE CHALLENGE',
+];
+
+// Four sheets of ice. Friction and curl scale the physics, so the
+// same weight finishes in a different place on every sheet — the
+// skip has to read the ice before calling the shot. Press I on the
+// title (or in the Shot Lab) to change sheets.
+export const ICE_CONDITIONS = [
+  { name: 'SENJA CLASSIC', friction: 1.0, curl: 1.0,
+    blurb: 'Honest evening ice. The weight you know.' },
+  { name: 'FROSTBITE', friction: 1.22, curl: 0.72,
+    blurb: 'Bitter cold: heavy drag, the handle barely bites.' },
+  { name: 'GLASS ICE', friction: 0.8, curl: 1.38,
+    blurb: 'Polished and quick: stones run long and curl late.' },
+  { name: 'LANTERN MELT', friction: 0.9, curl: 1.15,
+    blurb: 'Warm lanterns soften the sheet: slick, swinging ice.' },
+];
+
+// The live sheet, mutated by setIce so physics and preview agree.
+export const ICE = { index: 0, ...ICE_CONDITIONS[0] };
+export function setIce(index) {
+  ICE.index = ((index % ICE_CONDITIONS.length) + ICE_CONDITIONS.length)
+    % ICE_CONDITIONS.length;
+  Object.assign(ICE, ICE_CONDITIONS[ICE.index]);
+  return ICE;
+}
 
 export const MATCH = {
   ends: 10,            // the full championship distance
